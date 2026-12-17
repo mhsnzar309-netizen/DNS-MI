@@ -57,7 +57,7 @@ Run as root on the panel server:
 curl -fsSL https://raw.githubusercontent.com/mhsnzar309-netizen/DNS-MI/main/quick-install.sh | sudo bash
 ```
 
-The one-line installer downloads the current source, installs the required Go and Node.js toolchains when needed, builds DNS-MI, then starts the interactive system installer. It keeps existing data when updating. Run the same command again to build and install the latest main branch.
+The installer downloads the prebuilt Linux executable for this server from the [binary branch](https://github.com/mhsnzar309-netizen/DNS-MI/tree/binaries-v0.1.0/dist). It verifies SHA-256 checksums for both the executable and the setup script before starting installation. Go and Node.js are only required for source builds.
 
 ## Docker
 
@@ -174,7 +174,7 @@ Needs Go 1.27.4+, Node.js with npm, and curl.
 
 ```sh
 git clone https://github.com/mhsnzar309-netizen/DNS-MI.git
-cd dns-ui
+cd DNS-MI
 ./build.sh
 ```
 
@@ -194,10 +194,10 @@ libraries keep their own licenses.
 
 ## نصب تک‌خطی
 
-روی سرور Linux با systemd و دسترسی root اجرا کنید. در مراحل نصب، نام کاربری، رمز عبور، پورت پنل و HTTPS را تنظیم کنید. این فرمان آخرین کد شاخهٔ main را دریافت می‌کند و از سورس می‌سازد.
+روی سرور Linux با systemd و دسترسی root اجرا کنید. در مراحل نصب، نام کاربری، رمز عبور، پورت پنل و HTTPS را تنظیم کنید. این فرمان فایل اجرایی آمادهٔ نسخهٔ v0.1.0 را متناسب با معماری سرور دانلود و صحت آن را با SHA-256 بررسی می‌کند. به نصب Go یا Node.js نیاز ندارید.
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/mhsnzar309-netizen/DNS-MI/main/quick-install.sh | sudo bash
 ```
 
-راهنمای فارسی ثبت IP، تمدید لینک‌ها و تنظیم My IP در [GUIDE-FA.md](GUIDE-FA.md) است. برای نصب از نسخهٔ منتشرشده، از [install.sh](install.sh) استفاده کنید.
+راهنمای فارسی ثبت IP، تمدید لینک‌ها و تنظیم My IP در [GUIDE-FA.md](GUIDE-FA.md) است.

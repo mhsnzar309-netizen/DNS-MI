@@ -1,70 +1,22 @@
 #!/usr/bin/env bash
-# Build the current DNS-MI source and pass the binary to the interactive system installer.
+# DNS-MI v0.1.0. Keep hashes pinned to the assets for this release.
 set -euo pipefail
-
-REPO=https://github.com/mhsnzar309-netizen/DNS-MI.git
-ROOT=/opt/dns-mi/toolchain
-GO_VERSION=1.27.4
-NODE_VERSION=22.16.0
-
-say(){ printf '\n[DNS-MI] %s\n' "$*"; }
-die(){ printf '[DNS-MI] ERROR: %s\n' "$*" >&2; exit 1; }
-[ "$(id -u)" = 0 ] || die 'Run with sudo.'
-[ "$(uname -s)" = Linux ] || die 'Linux is required.'
-[ -e /dev/tty ] || die 'Run in a terminal to answer the installer questions.'
+[ "$(id -u)" = 0 ] || { echo 'Run as root.' >&2; exit 1; }
+[ -d /run/systemd/system ] || { echo 'DNS-MI requires Linux with systemd.' >&2; exit 1; }
 case "$(uname -m)" in
-  x86_64|amd64) ARCH=amd64; NODE_ARCH=x64 ;;
-  aarch64|arm64) ARCH=arm64; NODE_ARCH=arm64 ;;
-  *) die "Unsupported architecture: $(uname -m)" ;;
+  x86_64|amd64) arch=amd64; digest=505fa71d5abfdc46d161acf7f01879dac5ed925fd88c9f3741a4a9f4115d1dc3 ;;
+  aarch64|arm64) arch=arm64; digest=850ace087e0676d14f22541812d10e83354b8c15c50de7ad43e618114343d9a6 ;;
+  *) echo 'Unsupported CPU' >&2; exit 1 ;;
 esac
-command -v systemctl >/dev/null 2>&1 || die 'systemd is required.'
-
-missing=()
-for tool in curl git tar xz sha256sum; do command -v "$tool" >/dev/null 2>&1 || missing+=("$tool"); done
-if ((${#missing[@]})); then
-  if command -v apt-get >/dev/null 2>&1; then
-    apt-get update -qq
-    DEBIAN_FRONTEND=noninteractive apt-get install -y -qq ca-certificates curl git tar xz-utils
-  elif command -v dnf >/dev/null 2>&1; then
-    dnf install -y ca-certificates curl git tar xz
-  else
-    die "Install required tools first: ${missing[*]}"
-  fi
-fi
-
-mkdir -p "$ROOT"
-if ! "$ROOT/go/bin/go" version 2>/dev/null | grep -q "go$GO_VERSION"; then
-  say "Installing Go $GO_VERSION toolchain."
-  tmp=$(mktemp -d)
-  trap 'rm -rf "$tmp"' EXIT
-  curl -fsSL "https://go.dev/dl/go${GO_VERSION}.linux-${ARCH}.tar.gz" -o "$tmp/go.tar.gz"
-  rm -rf "$ROOT/go"
-  mkdir -p "$ROOT/go"
-  tar -xzf "$tmp/go.tar.gz" --strip-components=1 -C "$ROOT/go"
-  rm -rf "$tmp"
-  trap - EXIT
-fi
-
-if ! "$ROOT/node/bin/node" --version 2>/dev/null | grep -Eq '^v(20|21|22|23|24)\.'; then
-  say "Installing Node.js $NODE_VERSION toolchain."
-  tmp=$(mktemp -d)
-  trap 'rm -rf "$tmp"' EXIT
-  curl -fsSL "https://nodejs.org/dist/v${NODE_VERSION}/node-v${NODE_VERSION}-linux-${NODE_ARCH}.tar.xz" -o "$tmp/node.tar.xz"
-  rm -rf "$ROOT/node"
-  mkdir -p "$ROOT/node"
-  tar -xJf "$tmp/node.tar.xz" --strip-components=1 -C "$ROOT/node"
-  rm -rf "$tmp"
-  trap - EXIT
-fi
-export PATH="$ROOT/go/bin:$ROOT/node/bin:$PATH"
-export GOTOOLCHAIN=local
-
-work=$(mktemp -d)
-trap 'rm -rf "$work"' EXIT
-say 'Downloading DNS-MI source.'
-git clone --depth 1 "$REPO" "$work/DNS-MI"
-cd "$work/DNS-MI"
-say 'Building panel and Linux binaries.'
-printf '\n1\n\n' | ./build.sh
-say 'Launching the setup wizard.'
-DNS_UI_BIN="$PWD/dist/dns-ui-linux-$ARCH" ./install.sh </dev/tty
+base=https://raw.githubusercontent.com/mhsnzar309-netizen/DNS-MI/278b5fd8eb462bfd22413313a6012fe6e95a1644
+stage=$(mktemp -d)
+trap 'rm -rf -- "$stage"' EXIT
+cd "$stage"
+echo "[DNS-MI] Downloading v0.1.0 for Linux $arch"
+for file in install.sh "dns-ui-linux-$arch"; do
+  path="$file"
+  if [ "$file" != install.sh ]; then path="dist/$file"; fi
+  curl -fsSL --proto '=https' --proto-redir '=https' --retry 3 "$base/$path" -o "$file"
+done
+printf '%s  %s\n' d6d4865e4a6bc7027a73b906050646a7d8095180388a8c6099087ea6700566a3 install.sh "$digest" "dns-ui-linux-$arch" | sha256sum -c -
+DNS_UI_BIN="$stage/dns-ui-linux-$arch" bash install.sh </dev/tty
