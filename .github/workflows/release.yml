@@ -1,0 +1,48 @@
+name: Linux release
+on:
+  push:
+    tags: ['v*']
+permissions:
+  contents: write
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-go@v6
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Fetch and verify geo data
+        run: |
+          set -euo pipefail
+          mkdir -p internal/geo/data
+          tag=$(curl -fsSI https://github.com/Loyalsoldier/v2ray-rules-dat/releases/latest | tr -d '\r' | sed -n 's#^[Ll]ocation: .*/tag/##p')
+          test -n "$tag"
+          for f in geosite.dat geoip.dat; do
+            curl -fsSL "https://github.com/Loyalsoldier/v2ray-rules-dat/releases/download/$tag/$f" -o "internal/geo/data/$f"
+            curl -fsSL "https://github.com/Loyalsoldier/v2ray-rules-dat/releases/download/$tag/$f.sha256sum" -o /tmp/"$f".sha256
+            (cd internal/geo/data && sha256sum -c /tmp/"$f".sha256)
+          done
+          printf '%s\n' "$tag" > internal/geo/data/version.txt
+      - name: Build panel and test
+        run: |
+          cd web
+          npm ci --no-audit --no-fund
+          npm run check
+          npm run build
+          cd ..
+          go test ./...
+      - name: Build Linux binaries
+        run: |
+          mkdir -p dist
+          for arch in amd64 arm64; do
+            CGO_ENABLED=0 GOOS=linux GOARCH="$arch" go build -trimpath -ldflags "-s -w -X github.com/mhsnzar309-netizen/DNS-MI/internal/version.Version=${GITHUB_REF_NAME}" -o "dist/dns-ui-linux-$arch" ./cmd/dns-ui
+          done
+          (cd dist && sha256sum dns-ui-linux-* > sha256sums.txt)
+      - name: Publish release assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" dist/dns-ui-linux-* dist/sha256sums.txt --generate-notes --repo "$GITHUB_REPOSITORY"
